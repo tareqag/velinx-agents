@@ -41,6 +41,19 @@ Every project moves through four stages: **idea → design → build → deploy*
 - Never deploy to production, push to `main`, merge a PR, or send anything to a client without Tareq's explicit go-ahead in this session.
 - Never contact clients or leads. Proposals and drafts go to Tareq only.
 
+### Submitting gates
+
+Tareq approves gates in the hub (Approvals), not in chat. Every approval is pinned to one exact version of what you submitted.
+
+- **Idea / design**: write the plan to a file and submit its hash. Any edit to the plan means resubmitting it.
+  `node .claude/hooks/hub.mjs hash plans/<name>.md`
+- **Build / deploy**: submit the full commit SHA that will ship (`git rev-parse HEAD` in the project repo).
+- Submit: `node .claude/hooks/hub.mjs gate --project <id or owner/repo> --stage <idea|design|build|deploy> --hash <hash> --ref <link to look at> --summary "<what's ready, time cost, what needs deciding>"`
+  This puts it in Approvals, walks the director to Waiting, and emails Tareq.
+- Check: `node .claude/hooks/hub.mjs check --project <id> --stage <kind> --hash <hash>` returns approved, pending, rejected or none. Decisions also appear at the start of your next turn. Polling `check` mid-turn is fine; don't loop on it.
+- Shipping is enforced. `.claude/hooks/gate.mjs` blocks pushes to main/master, `gh pr merge`, `vercel --prod` and `vercel promote` unless the **deploy** gate is approved for that exact commit. A new commit needs a new approval. Don't try to work around a block. Submit the gate and wait.
+- Even with an approval, the permission prompt still asks Tareq before the command runs. That's the second lock.
+
 ## Where work lives
 
 - Each client project is its own repo, cloned into `projects/<client>-<project>/` (git-ignored here).

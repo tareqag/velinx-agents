@@ -6,3 +6,6 @@ projects/*
 .claude/settings.local.json
 .env
 .env.*
+
+# gate decision cursor (local state)
+.claude/.gate-cursor
