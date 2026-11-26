@@ -1,0 +1,6 @@
+{
+  "env": {
+    "VELINX_HUB_URL": "https://velinx-hub.vercel.app",
+    "VELINX_HUB_TOKEN": "paste-your-hub-token-here"
+  }
+}

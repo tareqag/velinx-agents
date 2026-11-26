@@ -1,0 +1,8 @@
+# client project repos are cloned here, each with its own git history
+projects/*
+!projects/.gitkeep
+
+# local secrets
+.claude/settings.local.json
+.env
+.env.*
