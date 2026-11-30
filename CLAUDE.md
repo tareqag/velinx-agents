@@ -50,6 +50,7 @@ Tareq approves gates in the hub (Approvals), not in chat. Every approval is pinn
 - **Build / deploy**: submit the full commit SHA that will ship (`git rev-parse HEAD` in the project repo).
 - Submit: `node .claude/hooks/hub.mjs gate --project <id or owner/repo> --stage <idea|design|build|deploy> --hash <hash> --ref <link to look at> --summary "<what's ready, time cost, what needs deciding>"`
   This puts it in Approvals, walks the director to Waiting, and emails Tareq.
+- Write the summary as 3–5 bullet lines (`- ...`), each under about 12 words: what changes for Tareq, time cost, anything to decide. Plain words, no file names or jargon. The hub refuses summaries over 600 characters and shows 4 bullets before "Show more".
 - Check: `node .claude/hooks/hub.mjs check --project <id> --stage <kind> --hash <hash>` returns approved, pending, rejected or none. Decisions also appear at the start of your next turn. Polling `check` mid-turn is fine; don't loop on it.
 - Shipping is enforced. `.claude/hooks/gate.mjs` blocks pushes to main/master, `gh pr merge`, `vercel --prod` and `vercel promote` unless the **deploy** gate is approved for that exact commit. A new commit needs a new approval. Don't try to work around a block. Submit the gate and wait.
 - Even with an approval, the permission prompt still asks Tareq before the command runs. That's the second lock.
