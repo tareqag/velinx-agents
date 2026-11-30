@@ -256,3 +256,20 @@ test('end to end: fails closed', async (t) => {
   r = await runGate('vercel --prod', root, { VELINX_HUB_URL: hub.url, VELINX_HUB_TOKEN: 'test-token' });
   assert.ok(r.deny);
 });
+
+test('unreadable hook input that mentions shipping is blocked, anything else passes', async () => {
+  const raw = (stdin) =>
+    new Promise((resolve) => {
+      const child = spawn(process.execPath, [path.join(HERE, 'gate.mjs')], { stdio: ['pipe', 'pipe', 'pipe'] });
+      let out = '';
+      child.stdout.on('data', (d) => (out += d));
+      child.on('close', (code) => resolve({ code, out }));
+      child.stdin.end(stdin);
+    });
+  let r = await raw('{"tool_input":{"command":"git push origin main"},"cwd":"C:\bad\V"}');
+  assert.equal(r.code, 0);
+  assert.equal(JSON.parse(r.out).hookSpecificOutput.permissionDecision, 'deny');
+  r = await raw('not json, just ls');
+  assert.equal(r.code, 0);
+  assert.equal(r.out, '');
+});

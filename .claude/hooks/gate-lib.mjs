@@ -18,7 +18,7 @@ export function normalizeRepo(s) {
 }
 
 /** Git Bash paths (/c/Users/x) -> C:/Users/x on Windows, so path.resolve understands them. */
-function hostPath(p) {
+export function hostPath(p) {
   if (process.platform === 'win32') {
     const m = /^\/([a-zA-Z])(\/.*)?$/.exec(p);
     if (m) return `${m[1].toUpperCase()}:${m[2] ?? '/'}`;

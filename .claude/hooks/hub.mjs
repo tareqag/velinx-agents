@@ -151,13 +151,17 @@ async function main() {
   await Promise.allSettled([post, event === 'prompt' ? pickUpDecisions() : null]);
 }
 
+// No process.exit() here: on Windows, exiting while a fetch socket is still closing can crash
+// Node with a libuv assertion. Let the event loop drain and exit on its own.
 if (['gate', 'check', 'hash'].includes(event)) {
-  manual()
-    .catch((e) => {
-      console.error(e.message);
-      process.exitCode = 1;
-    })
-    .finally(() => process.exit());
+  manual().catch((e) => {
+    console.error(e.message);
+    process.exitCode = 1;
+  });
 } else {
-  main().catch(() => {}).finally(() => process.exit(0));
+  main()
+    .catch(() => {})
+    .finally(() => {
+      process.exitCode = 0;
+    });
 }

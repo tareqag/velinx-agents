@@ -12,26 +12,31 @@
 
 import { execFileSync } from 'node:child_process';
 import { writeSync } from 'node:fs';
-import { findShips, looksLikeShip, normalizeRepo, protectedTargets } from './gate-lib.mjs';
+import { findShips, hostPath, looksLikeShip, normalizeRepo, protectedTargets } from './gate-lib.mjs';
 
 const URL_BASE = (process.env.VELINX_HUB_URL || 'https://velinx-hub.vercel.app').replace(/\/$/, '');
 const TOKEN = process.env.VELINX_HUB_TOKEN;
 
+/** Thrown by deny() to stop main(). The answer has already been written. */
+class Denied extends Error {}
+
 function deny(reason) {
-  // writeSync so the JSON is fully out before exit (stdout pipes can be async on Windows).
+  // writeSync so the JSON is fully out, then unwind and let Node exit by itself (exit code 0).
+  // No process.exit(): on Windows, exiting while a fetch socket is closing can crash Node with
+  // a libuv assertion (exit 127), and Claude Code would then ignore the deny.
   writeSync(
     1,
     JSON.stringify({
       hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason },
     }),
   );
-  process.exit(0);
+  throw new Denied(reason);
 }
 
 async function readStdin() {
   let raw = '';
   for await (const chunk of process.stdin) raw += chunk;
-  return JSON.parse(raw || '{}');
+  return raw;
 }
 
 function runner(bin, cwd) {
@@ -100,15 +105,18 @@ async function check(repo, sha) {
 }
 
 async function main() {
+  const raw = await readStdin();
   let input;
   try {
-    input = await readStdin();
+    input = JSON.parse(raw || '{}');
   } catch {
-    return; // not a hook call we understand; nothing to gate
+    // Can't read the hook input. Fail closed if it smells like shipping; otherwise there's nothing to gate.
+    if (looksLikeShip(raw)) deny('Blocked: the gate hook could not read this command, and it looks like it ships to production.');
+    return;
   }
   const command = String(input?.tool_input?.command ?? '');
   if (!command) return;
-  const cwd = input.cwd || process.cwd();
+  const cwd = input.cwd ? hostPath(input.cwd) : process.cwd();
 
   let hits;
   try {
@@ -150,4 +158,15 @@ async function main() {
   // All approved: say nothing, so the "ask" rules still prompt.
 }
 
-main().catch((e) => deny(`Blocked: the gate hook failed (${e?.message ?? e}). Fails closed.`));
+main()
+  .catch((e) => {
+    if (e instanceof Denied) return;
+    try {
+      deny(`Blocked: the gate hook failed (${e?.message ?? e}). Fails closed.`);
+    } catch {
+      /* Denied: written */
+    }
+  })
+  .finally(() => {
+    process.exitCode = 0;
+  });
