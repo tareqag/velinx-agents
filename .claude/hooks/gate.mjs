@@ -8,7 +8,8 @@
 //             It never answers "allow": that would skip the ask rules.
 // anything else, including the hub being unreachable or the commit being unknowable -> deny.
 //
-// Unlike hub.mjs this FAILS CLOSED. Needs VELINX_HUB_URL and VELINX_HUB_TOKEN (.claude/settings.local.json).
+// Unlike hub.mjs this FAILS CLOSED. Needs VELINX_HUB_URL and VELINX_HUB_TOKEN (.claude/settings.local.json
+// on the laptop, or environment variables in a cloud environment).
 
 import { execFileSync } from 'node:child_process';
 import { writeSync } from 'node:fs';
@@ -135,7 +136,7 @@ async function main() {
   }
   if (!pins.length) return; // e.g. a push to a feature branch
 
-  if (!TOKEN) deny('Blocked: VELINX_HUB_TOKEN is not set, so the deploy gate cannot be checked. Set it in .claude/settings.local.json.');
+  if (!TOKEN) deny('Blocked: VELINX_HUB_TOKEN is not set, so the deploy gate cannot be checked. Set it in .claude/settings.local.json on the laptop, or as an environment variable in the cloud environment.');
 
   for (const p of pins) {
     const short = p.sha.slice(0, 7);

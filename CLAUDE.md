@@ -61,6 +61,14 @@ Tareq approves gates in the hub (Approvals), not in chat. Every approval is pinn
 - Client facts (who they are, what they use, what was agreed) go in `projects/<client>-<project>/BRIEF.md`. Keep it short and current.
 - Credentials never go in briefs, code or chat. Ask Tareq to set them as environment variables.
 
+## Running in the cloud
+
+Tareq can start you as a Claude Code cloud session from his phone, so the team works with his laptop off. Everything in this repo comes along. A few things are different:
+
+- `projects/` starts empty. Clone the repo you need first, e.g. `git clone https://github.com/tareqag/velinx-hub projects/velinx-hub`. Check `projects/<name>/BRIEF.md` after cloning: it lives in the client repo (commit it there so cloud sessions have it).
+- The hub token comes from the cloud environment's variables, not `.claude/settings.local.json`. The start-up check (`hub.mjs doctor`) says at session start if it's missing, wrong or the hub is unreachable. If it does, tell Tareq before doing anything else, because every push to main will be blocked.
+- Nothing else changes: gates, approvals in the hub, and the push/deploy block work the same.
+
 ## The hub
 
 The web app at https://velinx-hub.vercel.app shows the team as a building. Hooks update it automatically when you delegate, so you don't need to report there. The only manual calls are:

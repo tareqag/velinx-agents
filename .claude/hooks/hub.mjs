@@ -7,7 +7,8 @@
 //   node .claude/hooks/hub.mjs blocked build-worker "Xero keys missing"
 //   node .claude/hooks/hub.mjs reset
 //
-// Needs VELINX_HUB_URL and VELINX_HUB_TOKEN (set in .claude/settings.local.json).
+// Needs VELINX_HUB_URL and VELINX_HUB_TOKEN: .claude/settings.local.json on the laptop, or environment
+// variables in a Claude Code cloud environment. `hub.mjs doctor` (SessionStart) checks both.
 // As a hook it never blocks or breaks Claude Code and always exits 0. The only thing it prints is new
 // gate decisions on `prompt`, which Claude Code adds to the director's context.
 
@@ -106,7 +107,7 @@ async function manual() {
     console.log(createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 12));
     return;
   }
-  if (!TOKEN) throw new Error('VELINX_HUB_TOKEN is not set (.claude/settings.local.json)');
+  if (!TOKEN) throw new Error(`VELINX_HUB_TOKEN is not set. ${WHERE_TOKEN}`);
   const f = flags(args);
   if (event === 'gate') {
     // hub.mjs gate --project <id|owner/repo> --stage <idea|design|build|deploy> --hash <h> [--ref <url>] --summary "<text>"
@@ -151,9 +152,40 @@ async function main() {
   await Promise.allSettled([post, event === 'prompt' ? pickUpDecisions() : null]);
 }
 
+const WHERE_TOKEN =
+  'On the laptop, put it in .claude/settings.local.json. In a Claude Code cloud environment, add it as an environment variable in the environment settings.';
+
+/**
+ * SessionStart check: is the hub token set and does the hub answer? Prints only when something is
+ * wrong (Claude Code adds it to the session's context), so the director can tell Tareq straight away
+ * instead of every push being blocked later. Never fails the session.
+ */
+async function doctor() {
+  if (!TOKEN) {
+    console.log(`Velinx hub: VELINX_HUB_TOKEN is not set, so the building won't update and every push to main or production deploy will be blocked. ${WHERE_TOKEN} Tell Tareq.`);
+    return;
+  }
+  try {
+    const res = await fetch(`${URL_BASE}/api/gates/check?project=0&stage=deploy&hash=000000`, {
+      headers: { authorization: `Bearer ${TOKEN}` },
+      signal: AbortSignal.timeout(4000),
+    });
+    if (res.status === 401) console.log('Velinx hub: the hub rejected VELINX_HUB_TOKEN (401). It does not match HUB_INGEST_TOKEN in Vercel. Tell Tareq.');
+    else if (!res.ok) console.log(`Velinx hub: ${URL_BASE} answered ${res.status}. Gates may not work. Tell Tareq.`);
+  } catch (e) {
+    console.log(`Velinx hub: can't reach ${URL_BASE} (${e.message}). In a cloud environment, allow that domain in the environment's network settings. Until then pushes to main are blocked. Tell Tareq.`);
+  }
+}
+
 // No process.exit() here: on Windows, exiting while a fetch socket is still closing can crash
 // Node with a libuv assertion. Let the event loop drain and exit on its own.
-if (['gate', 'check', 'hash'].includes(event)) {
+if (event === 'doctor') {
+  doctor()
+    .catch(() => {})
+    .finally(() => {
+      process.exitCode = 0;
+    });
+} else if (['gate', 'check', 'hash'].includes(event)) {
   manual().catch((e) => {
     console.error(e.message);
     process.exitCode = 1;

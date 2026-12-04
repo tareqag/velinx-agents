@@ -2,30 +2,83 @@
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
   "model": "opus",
   "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/hub.mjs\" doctor",
+            "timeout": 6
+          }
+        ]
+      }
+    ],
     "UserPromptSubmit": [
-      { "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/hub.mjs\" prompt", "timeout": 5 }] }
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/hub.mjs\" prompt",
+            "timeout": 5
+          }
+        ]
+      }
     ],
     "PreToolUse": [
       {
         "matcher": "Task|Agent",
-        "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/hub.mjs\" delegate_start", "timeout": 5 }]
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/hub.mjs\" delegate_start",
+            "timeout": 5
+          }
+        ]
       },
       {
         "matcher": "Bash|PowerShell",
-        "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/gate.mjs\"", "timeout": 20 }]
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/gate.mjs\"",
+            "timeout": 20
+          }
+        ]
       }
     ],
     "PostToolUse": [
       {
         "matcher": "Task|Agent",
-        "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/hub.mjs\" delegate_end", "timeout": 5 }]
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/hub.mjs\" delegate_end",
+            "timeout": 5
+          }
+        ]
       }
     ],
     "Notification": [
-      { "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/hub.mjs\" waiting", "timeout": 5 }] }
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/hub.mjs\" waiting",
+            "timeout": 5
+          }
+        ]
+      }
     ],
     "Stop": [
-      { "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/hub.mjs\" stop", "timeout": 5 }] }
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/hub.mjs\" stop",
+            "timeout": 5
+          }
+        ]
+      }
     ]
   },
   "permissions": {
