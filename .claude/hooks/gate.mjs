@@ -11,6 +11,7 @@
 // Unlike hub.mjs this FAILS CLOSED. Needs VELINX_HUB_URL and VELINX_HUB_TOKEN (.claude/settings.local.json
 // on the laptop, or environment variables in a cloud environment).
 
+import './proxy.mjs'; // must stay first: routes fetch through HTTPS_PROXY in cloud sessions
 import { execFileSync } from 'node:child_process';
 import { writeSync } from 'node:fs';
 import { findShips, hostPath, looksLikeShip, normalizeRepo, protectedTargets } from './gate-lib.mjs';

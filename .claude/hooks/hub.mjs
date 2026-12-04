@@ -12,6 +12,7 @@
 // As a hook it never blocks or breaks Claude Code and always exits 0. The only thing it prints is new
 // gate decisions on `prompt`, which Claude Code adds to the director's context.
 
+import './proxy.mjs'; // must stay first: routes fetch through HTTPS_PROXY in cloud sessions
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
