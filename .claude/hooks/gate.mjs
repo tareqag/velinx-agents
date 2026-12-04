@@ -14,6 +14,7 @@
 import { execFileSync } from 'node:child_process';
 import { writeSync } from 'node:fs';
 import { findShips, hostPath, looksLikeShip, normalizeRepo, protectedTargets } from './gate-lib.mjs';
+import { needsProxyRelaunch, relaunchWithProxy } from './proxy.mjs';
 
 const URL_BASE = (process.env.VELINX_HUB_URL || 'https://velinx-hub.vercel.app').replace(/\/$/, '');
 const TOKEN = process.env.VELINX_HUB_TOKEN;
@@ -137,6 +138,17 @@ async function main() {
   if (!pins.length) return; // e.g. a push to a feature branch
 
   if (!TOKEN) deny('Blocked: VELINX_HUB_TOKEN is not set, so the deploy gate cannot be checked. Set it in .claude/settings.local.json on the laptop, or as an environment variable in the cloud environment.');
+
+  // Behind a proxy (cloud sessions), re-run with Node's proxy support on; the child makes the decision.
+  if (needsProxyRelaunch()) {
+    const child = relaunchWithProxy(raw);
+    if (child.stdout) {
+      writeSync(1, child.stdout); // the child's deny
+      return;
+    }
+    if (child.status === 0) return; // approved: stay silent so the ask rules still prompt
+    deny('Blocked: the gate check failed behind the proxy. Fails closed.');
+  }
 
   for (const p of pins) {
     const short = p.sha.slice(0, 7);

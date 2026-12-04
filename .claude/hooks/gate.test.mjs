@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
+import { connect as netConnect } from 'node:net';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -272,4 +273,58 @@ test('unreadable hook input that mentions shipping is blocked, anything else pas
   r = await raw('not json, just ls');
   assert.equal(r.code, 0);
   assert.equal(r.out, '');
+});
+
+test('behind a proxy (cloud): gate and doctor reach the hub through HTTP(S)_PROXY', async (t) => {
+  const { root, work } = makeRepos();
+  const approved = new Set();
+  const hub = await fakeHub((q) => ({ status: approved.has(q.hash) ? 'approved' : 'none' }));
+  // A tunnelling proxy like the cloud's: CONNECT to any host is sent to the fake hub.
+  let tunnels = 0;
+  const proxy = createServer();
+  proxy.on('connect', (req, client, head) => {
+    tunnels++;
+    const upstream = netConnect(hub.server.address().port, '127.0.0.1', () => {
+      client.write('HTTP/1.1 200 Connection Established\r\n\r\n');
+      upstream.write(head);
+      upstream.pipe(client);
+      client.pipe(upstream);
+    });
+    upstream.on('error', () => client.destroy());
+    client.on('error', () => upstream.destroy());
+  });
+  await new Promise((ok) => proxy.listen(0, '127.0.0.1', ok));
+  const proxyUrl = `http://127.0.0.1:${proxy.address().port}`;
+  t.after(() => {
+    proxy.close();
+    hub.server.close();
+    rmSync(root, { recursive: true, force: true });
+  });
+  // hub.velinx.invalid can't resolve, so only the proxy can reach it.
+  const env = { VELINX_HUB_URL: 'http://hub.velinx.invalid', VELINX_HUB_TOKEN: 'test-token', HTTP_PROXY: proxyUrl, http_proxy: proxyUrl, NO_PROXY: '', no_proxy: '', NODE_USE_ENV_PROXY: '' };
+  const head = sh(work, 'rev-parse', 'HEAD');
+
+  let r = await runGate('git push origin main', work, env);
+  assert.ok(r.deny);
+  assert.match(r.reason, /no deploy approval/, 'reached the hub through the proxy');
+
+  approved.add(head);
+  r = await runGate('git push origin main', work, env);
+  assert.equal(r.deny, false, r.reason);
+
+  // Without a proxy the made-up host is unreachable: fails closed.
+  r = await runGate('git push origin main', work, { ...env, HTTP_PROXY: '', http_proxy: '' });
+  assert.ok(r.deny);
+  assert.match(r.reason, /couldn't reach the hub/);
+
+  // The start-up check is silent when it gets through the proxy.
+  const doctor = await new Promise((resolve) => {
+    const c = spawn(process.execPath, [path.join(HERE, 'hub.mjs'), 'doctor'], { env: { ...process.env, ...env } });
+    let out = '';
+    c.stdout.on('data', (d) => (out += d));
+    c.on('close', () => resolve(out));
+    c.stdin.end();
+  });
+  assert.equal(doctor, '');
+  assert.ok(tunnels >= 3, `went through the proxy (${tunnels} tunnels)`);
 });

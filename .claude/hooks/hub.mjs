@@ -15,6 +15,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { needsProxyRelaunch, relaunchWithProxy } from './proxy.mjs';
 
 const URL_BASE = (process.env.VELINX_HUB_URL || 'https://velinx-hub.vercel.app').replace(/\/$/, '');
 const TOKEN = process.env.VELINX_HUB_TOKEN;
@@ -177,9 +178,27 @@ async function doctor() {
   }
 }
 
+async function readRaw() {
+  if (process.stdin.isTTY) return '';
+  let raw = '';
+  for await (const chunk of process.stdin) raw += chunk;
+  return raw;
+}
+
 // No process.exit() here: on Windows, exiting while a fetch socket is still closing can crash
 // Node with a libuv assertion. Let the event loop drain and exit on its own.
-if (event === 'doctor') {
+if (TOKEN && event && event !== 'hash' && needsProxyRelaunch()) {
+  // Behind a proxy (cloud sessions): re-run once with Node's proxy support on.
+  readRaw()
+    .then((raw) => {
+      const child = relaunchWithProxy(raw);
+      if (child.stdout) process.stdout.write(child.stdout);
+      process.exitCode = ['gate', 'check'].includes(event) ? (child.status ?? 1) : 0;
+    })
+    .catch(() => {
+      process.exitCode = ['gate', 'check'].includes(event) ? 1 : 0;
+    });
+} else if (event === 'doctor') {
   doctor()
     .catch(() => {})
     .finally(() => {
